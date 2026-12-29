@@ -1,0 +1,2008 @@
+local players = game:GetService("Players")
+local tweenService = game:GetService("TweenService")
+local runService = game:GetService("RunService")
+local replicatedStorage = game:GetService("ReplicatedStorage")
+local userInputService = game:GetService("UserInputService")
+local coreGui = game:GetService("CoreGui")
+local soundService = game:GetService("SoundService")
+local debris = game:GetService("Debris")
+local teleportService = game:GetService("TeleportService")
+local stats = game:GetService("Stats")
+local virtualUser = game:GetService("VirtualUser")
+
+if getgenv().OnyxHubLoaded then
+  warn("⚠ OnyxHubはもう起動しています！")
+  return
+end
+
+getgenv().OnyxHubLoaded = true
+local localPlayer = players.LocalPlayer
+
+local settings = {
+  MAIN_COLOR = Color3.fromRGB(150, 100, 255),
+  DEFAULT_WALK_SPEED = 16,
+  DEFAULT_JUMP_POWER = 50,
+  VALID_TARGET_ROLES = { "Sheriff", "Hero", "Innocent" },
+  TOGGLE_SPACING = 52,
+  BUTTON_HEIGHT = 48,
+  SPACING = 8,
+}
+
+local v1 = {
+  AutoFarm = {
+    Enabled = false,
+    Farming = false,
+    BagFull = false,
+    Resetting = false,
+    StartPosition = nil,
+  },
+  KillAll = { Enabled = false, AttackDelay = 0.5 },
+  Movement = {
+    SpeedWalk = { Enabled = false, Value = settings.DEFAULT_WALK_SPEED },
+    JumpPower = { Enabled = false, Value = settings.DEFAULT_JUMP_POWER },
+  },
+  ShootMurderer = { ButtonData = nil, Position = nil },
+  FakeBombJump = { ButtonData = nil, Position = nil },
+  GrabGun = { ButtonData = nil, Position = nil },
+  GUIVisible = true,
+  Performance = { Enabled = false, Overlay = nil, Position = nil },
+  AntiFling = { Enabled = false, Connections = nil },
+}
+
+local settings2 = { CoinsCollected = 0, StartTime = 0, IsRunning = false }
+local v2 = { CoinCollected = nil, RoundStart = nil, RoundEnd = nil }
+
+local v3 = {
+  Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, settings.MAIN_COLOR),
+    ColorSequenceKeypoint.new(0.3, settings.MAIN_COLOR),
+    ColorSequenceKeypoint.new(0.7, settings.MAIN_COLOR),
+    ColorSequenceKeypoint.new(1, settings.MAIN_COLOR),
+  }),
+  Transparency = NumberSequence.new({
+    NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.2, 0),
+    NumberSequenceKeypoint.new(0.5, 0.5), NumberSequenceKeypoint.new(0.8, 0.8),
+    NumberSequenceKeypoint.new(1, 1),
+  }),
+}
+
+local v4 = {
+  ScreenGui = nil,
+  OpenCloseGui = nil,
+  MainFrame = nil,
+  TabButtonsContainer = nil,
+  ContentFrame = nil,
+  Tabs = {},
+  ToggleCallbacks = {},
+  ToggleStates = {},
+}
+
+local list = {}
+
+local v5 = {}
+
+function v5.playClickSound()
+  local sound = Instance.new("Sound")
+  sound.SoundId = "rbxassetid://138656262630730"
+  sound.Volume = 0.7
+  sound.Parent = soundService
+  sound:Play()
+
+  debris:AddItem(sound, 2)
+end
+
+function v5.showNotification(text, text2, p1)
+  local v6 = p1
+  v6 = v6 or 5
+
+  local sound = Instance.new("Sound")
+  sound.SoundId = "rbxassetid://106553517979212"
+  sound.Volume = 0.5
+  sound.Parent = soundService
+  sound:Play()
+
+  debris:AddItem(sound, 3)
+
+  if not v4.ScreenGui then
+    v4.ScreenGui = v5.createInstance("ScreenGui", coreGui, {
+      Name = "MM2GUI",
+      ZIndexBehavior = Enum.ZIndexBehavior.Global,
+      ResetOnSpawn = false,
+      DisplayOrder = 100,
+    })
+  end
+
+  local function f1()
+    for index, value in ipairs(list) do
+      if value and value.Parent then
+        tweenService:Create(
+          value, TweenInfo.new(0.4, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+          { Position = UDim2.new(1, -300, 1, -105 - (#list - index) * 85) }
+        ):Play()
+      end
+    end
+  end
+
+  local function f2(p2)
+    local v7 = table.find(list, p2)
+
+    if v7 then
+      table.remove(list, v7)
+
+      p2:TweenPosition(UDim2.new(1, 300, p2.Position.Y.Scale, p2.Position.Y.Offset), "In", "Quad", 0.4, true, function()
+        p2:Destroy()
+        f1()
+      end)
+    end
+  end
+
+  if #list >= 5 then
+    local v7 = list[1]
+
+    if v7 then
+      f2(v7)
+      task.wait(0.1)
+    end
+  end
+
+  local instance = v5.createWithStaticStroke("Frame", v4.ScreenGui, {
+    Name = "Notification",
+    Size = UDim2.new(0, 280, 0, 75),
+    Position = UDim2.new(1, 20, 1, -105),
+    BackgroundColor3 = Color3.fromRGB(25, 15, 35),
+    BackgroundTransparency = 0.1,
+    ZIndex = 100,
+    ClipsDescendants = true,
+  })
+
+  v5.createInstance("UICorner", instance, { CornerRadius = UDim.new(0, 10) })
+
+  v5.createInstance("TextLabel", instance, {
+    Text = text,
+    Size = UDim2.new(1, -40, 0, 22),
+    Position = UDim2.new(0, 10, 0, 6),
+    BackgroundTransparency = 1,
+    TextColor3 = settings.MAIN_COLOR,
+    TextSize = 15,
+    Font = Enum.Font.GothamBold,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 101,
+  })
+
+  v5.createInstance("TextLabel", instance, {
+    Text = text2,
+    Size = UDim2.new(1, -40, 0, 28),
+    Position = UDim2.new(0, 10, 0, 28),
+    BackgroundTransparency = 1,
+    TextColor3 = Color3.fromRGB(245, 235, 255),
+    TextSize = 13,
+    Font = Enum.Font.Gotham,
+    TextWrapped = true,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    TextYAlignment = Enum.TextYAlignment.Top,
+    RichText = true,
+    ZIndex = 101,
+  })
+
+  local v7 = v5.createInstance("Frame", instance, {
+    Name = "ProgressContainer",
+    Size = UDim2.new(1, -70, 0, 3),
+    Position = UDim2.new(0, 10, 1, -10),
+    BackgroundColor3 = Color3.fromRGB(40, 30, 55),
+    BackgroundTransparency = 0.3,
+    BorderSizePixel = 0,
+    ZIndex = 102,
+  })
+
+  v5.createInstance("UICorner", v7, { CornerRadius = UDim.new(1, 0) })
+
+  local v8 = v5.createInstance("Frame", v7, {
+    Name = "ProgressBar",
+    Size = UDim2.new(1, 0, 1, 0),
+    Position = UDim2.new(0, 0, 0, 0),
+    BackgroundColor3 = settings.MAIN_COLOR,
+    BorderSizePixel = 0,
+    ZIndex = 103,
+  })
+
+  v5.createInstance("UICorner", v8, { CornerRadius = UDim.new(1, 0) })
+
+  local v9 = v5.createInstance("TextLabel", instance, {
+    Name = "TimeText",
+    Size = UDim2.new(0, 40, 0, 14),
+    Position = UDim2.new(1, -50, 1, -20),
+    BackgroundTransparency = 1,
+    Text = tostring(v6) .. "s",
+    TextColor3 = Color3.fromRGB(200, 200, 200),
+    TextSize = 11,
+    Font = Enum.Font.GothamBold,
+    TextXAlignment = Enum.TextXAlignment.Right,
+    ZIndex = 102,
+  })
+
+  local button = v5.createInstance("TextButton", instance, {
+    Name = "CloseButton",
+    Size = UDim2.new(0, 24, 0, 24),
+    Position = UDim2.new(1, -28, 0, 6),
+    BackgroundColor3 = Color3.fromRGB(60, 40, 80),
+    BackgroundTransparency = 0.3,
+    Text = "×",
+    TextColor3 = Color3.fromRGB(220, 220, 220),
+    TextSize = 18,
+    Font = Enum.Font.GothamBold,
+    ZIndex = 105,
+    AutoButtonColor = false,
+  })
+
+  v5.createInstance("UICorner", button, { CornerRadius = UDim.new(1, 0) })
+
+  button.MouseEnter:Connect(function()
+    button.BackgroundColor3 = Color3.fromRGB(80, 60, 100)
+    button.TextColor3 = Color3.fromRGB(255, 255, 255)
+  end)
+
+  button.MouseLeave:Connect(function()
+    button.BackgroundColor3 = Color3.fromRGB(60, 40, 80)
+    button.TextColor3 = Color3.fromRGB(220, 220, 220)
+  end)
+
+  button.MouseButton1Click:Connect(function()
+    v5.playClickSound()
+    f2(instance)
+  end)
+
+  table.insert(list, instance)
+  f1()
+  local v10 = tick()
+
+  local connection
+
+  connection = runService.Heartbeat:Connect(function()
+    if not instance or not instance.Parent then
+      if connection then
+        connection:Disconnect()
+      end
+
+      return
+    end
+
+    local v11 = tick()
+    local v12 = math.max(0, v6 - (v11 - v10)) / v6
+    v8.Size = UDim2.new(v12, 0, 1, 0)
+
+    if v12 < 0.3 then
+      local v13 = math.sin(tick() * 8) * 0.3 + 0.7
+
+      v8.BackgroundColor3 = Color3.fromRGB(
+        settings.MAIN_COLOR.R * 255 * v13, settings.MAIN_COLOR.G * 255 * v13,
+        settings.MAIN_COLOR.B * 255 * v13
+      )
+    else
+      v8.BackgroundColor3 = settings.MAIN_COLOR
+    end
+  end)
+
+  local connection2
+
+  connection2 = runService.Heartbeat:Connect(function()
+    if not instance or not instance.Parent then
+      if connection2 then
+        connection2:Disconnect()
+      end
+
+      return
+    end
+
+    local v11 = tick()
+    v9.Text = math.ceil((math.max(0, v6 - (v11 - v10)))) .. "s"
+  end)
+
+  task.delay(v6, function()
+    if instance and instance.Parent then
+      f2(instance)
+    end
+
+    if connection then
+      connection:Disconnect()
+    end
+
+    if connection2 then
+      connection2:Disconnect()
+    end
+  end)
+
+  return instance
+end
+
+function v5.createInstance(p1, p2, p3)
+  local instance = Instance.new(p1, p2)
+
+  for key, value in pairs(p3) do
+    instance[key] = value
+  end
+
+  return instance
+end
+
+function v5.safeDestroy(instance)
+  if instance and instance.Parent then
+    instance:Destroy()
+  end
+end
+
+function v5.secondsToMinutes(p1)
+  if p1 == -1 then
+    return ""
+  end
+
+  return string.format("%dm %ds", math.floor(p1 / 60), p1 % 60)
+end
+
+function v5.getHRP()
+  if localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart") then
+    return localPlayer.Character.HumanoidRootPart
+  end
+
+  return nil
+end
+
+function v5.addSpacer(p1, p2, p3)
+  return v5.createInstance("Frame", p1, {
+    Name = "Spacer",
+    BackgroundTransparency = 1,
+    Size = UDim2.new(1, 0, 0, p3),
+    Position = UDim2.new(0, 0, 0, p2),
+  })
+end
+
+function v5.updateCanvasSize(instance, instance2)
+  if not instance or not instance2 or not instance:IsA("ScrollingFrame") then
+    return
+  end
+
+  local total = 0
+
+  for _, child in ipairs(instance2:GetChildren()) do
+    if child:IsA("GuiObject") then
+      total = total + child.AbsoluteSize.Y
+    end
+  end
+
+  instance.CanvasSize = UDim2.new(0, 0, 0, total + 100)
+  instance2.Size = UDim2.new(1, 0, 0, total + 80)
+end
+
+function v5.updateTabButtonsContainerSize(instance)
+  local v6 = 0
+
+  for _, child in ipairs(instance:GetChildren()) do
+    if child:IsA("GuiObject") then
+      v6 = v6 + child.AbsoluteSize.Y + 8
+    end
+  end
+
+  instance.CanvasSize = UDim2.new(0, 0, 0, v6)
+end
+
+function v5.joinAnotherServer()
+  if not pcall(function()
+    local reserveServer = teleportService:ReserveServer(game.PlaceId)
+
+    if reserveServer then
+      teleportService:TeleportToPrivateServer(game.PlaceId, reserveServer, { localPlayer })
+    else
+      teleportService:Teleport(game.PlaceId, localPlayer)
+    end
+  end) then
+    pcall(function() teleportService:Teleport(game.PlaceId, localPlayer) end)
+  end
+end
+
+function v5.rejoinServer()
+  local jobId = game.JobId
+  pcall(function() teleportService:TeleportToPlaceInstance(game.PlaceId, jobId, localPlayer) end)
+end
+
+function v5.createStaticStroke(p1)
+  local v6 = v5.createInstance("UIStroke", p1, {
+    Thickness = 2,
+    Color = Color3.fromRGB(255, 255, 255),
+    Transparency = 0,
+    ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+  })
+
+  v5.createInstance("UIGradient", v6, {
+    Color = v3.Color,
+    Transparency = v3.Transparency,
+    Rotation = 0,
+  })
+
+  return v6
+end
+
+function v5.createWithStaticStroke(p1, p2, p3)
+  local v6 = v5.createInstance(p1, p2, p3)
+
+  if p1 == "Frame" or p1 == "TextButton" or p1 == "ScrollingFrame" then
+    v5.createStaticStroke(v6)
+  end
+
+  return v6
+end
+
+local v6 = {}
+
+v6.ESP_STATES = {
+  ESPName = false,
+  MurdererName = true,
+  SheriffName = true,
+  HeroName = true,
+  InnocentName = true,
+}
+
+v6.ESP_HIGHLIGHT_STATES = {
+  ESPHighlight = false,
+  ESPHighlightMurderer = true,
+  ESPHighlightSheriff = true,
+  ESPHighlightHero = true,
+  ESPHighlightInnocent = true,
+}
+
+v6.ESP_LINE_STATES = {
+  ESPLine = false,
+  MurdererLine = true,
+  SheriffLine = true,
+  HeroLine = true,
+  InnocentLine = true,
+  LineThickness = 1.4,
+  LineTransparency = 1,
+}
+
+v6.ROLE_COLORS = {
+  Murderer = Color3.fromRGB(255, 0, 0),
+  Sheriff = Color3.fromRGB(0, 0, 255),
+  Hero = Color3.fromRGB(255, 255, 0),
+  Innocent = Color3.fromRGB(0, 255, 0),
+}
+
+v6.billboards = {}
+v6.currentRoles = {}
+v6.Camera = workspace.CurrentCamera
+v6.LineDrawings = {}
+v6.MIN_DISTANCE = 5
+v6.MAX_DISTANCE = 100
+v6.MIN_SIZE = UDim2.new(0, 50, 0, 12)
+v6.MAX_SIZE = UDim2.new(0, 200, 0, 50)
+v6.MIN_TEXT_SIZE = 8
+v6.MAX_TEXT_SIZE = 18
+
+local v7 = {}
+local v8 = 0
+local list2 = {}
+
+function v6.IsPlayerOnScreen(player)
+  if not v6.Camera then
+    return true
+  end
+
+  local character = player.Character
+
+  if not character then
+    return false
+  end
+
+  local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
+
+  if not humanoidRootPart then
+    return false
+  end
+
+  local v9, v10 = v6.Camera:WorldToViewportPoint(humanoidRootPart.Position)
+
+  if v10 then
+    local viewportSize = v6.Camera.ViewportSize
+
+    if v9.X >= -50 and v9.X <= viewportSize.X + 50 and v9.Y >= -50
+      and v9.Y <= viewportSize.Y + 50 then
+      return true
+    end
+  end
+
+  return false
+end
+
+function v6.IsPlayerVisible(p1)
+  if not v6.IsPlayerOnScreen(p1) then
+    return false
+  end
+
+  return true
+end
+
+function v6.GetRolesData()
+  local v9 = tick()
+
+  if v9 - v8 < 0.5 then
+    return v7
+  end
+
+  local ok, result = pcall(function()
+    local child = replicatedStorage:FindFirstChild("GetPlayerData", true)
+
+    if child and child:IsA("RemoteFunction") then
+      return child:InvokeServer()
+    end
+
+    return {}
+  end)
+
+  if ok and result then
+    v7 = result
+    v8 = v9
+  end
+
+  return v7
+end
+
+function v6.IsAlive(p1, p2)
+  if not p2 then
+    return false
+  end
+
+  local v9 = p2[p1.Name]
+  return v9 and not v9.Killed and not v9.Dead
+end
+
+function v6.getPlayerRole(p1, p2)
+  if not p2 then
+    return nil, false
+  end
+
+  local v9 = p2[p1.Name]
+
+  if not v9 then
+    return nil, false
+  end
+
+  return v9.Role, v6.IsAlive(p1, p2)
+end
+
+function v6.GetPlayerColorByRole(p1, p2)
+  if not p2 then
+    return Color3.fromRGB(150, 150, 150)
+  elseif p1 == "Murderer" then
+    return Color3.fromRGB(255, 0, 0)
+  elseif p1 == "Sheriff" then
+    return Color3.fromRGB(0, 0, 255)
+  elseif p1 == "Hero" then
+    return Color3.fromRGB(255, 255, 0)
+  else
+    if p1 == "Innocent" then
+      return Color3.fromRGB(0, 255, 0)
+    end
+
+    return Color3.fromRGB(255, 255, 255)
+  end
+end
+
+function v6.ShouldShowLineForRole(p1)
+  if not v6.ESP_LINE_STATES.ESPLine then
+    return false
+  end
+
+  if p1 == "Murderer" and v6.ESP_LINE_STATES.MurdererLine then
+    return true
+  end
+
+  if p1 == "Sheriff" and v6.ESP_LINE_STATES.SheriffLine then
+    return true
+  end
+
+  if p1 == "Hero" and v6.ESP_LINE_STATES.HeroLine then
+    return true
+  end
+
+  if p1 == "Innocent" and v6.ESP_LINE_STATES.InnocentLine then
+    return true
+  end
+
+  return false
+end
+
+function v6.CreateLineDrawing()
+  local line = Drawing.new("Line")
+  line.Visible = false
+  line.From = Vector2.new(0, 0)
+  line.To = Vector2.new(1, 1)
+  line.Color = Color3.fromRGB(0, 255, 50)
+  line.Thickness = v6.ESP_LINE_STATES.LineThickness
+  line.Transparency = v6.ESP_LINE_STATES.LineTransparency
+
+  return line
+end
+
+function v6.GetLineForPlayer(key)
+  local v9 = v6.LineDrawings[key]
+
+  if not v9 then
+    v9 = v6.CreateLineDrawing()
+    v6.LineDrawings[key] = v9
+  end
+
+  return v9
+end
+
+function v6.RemoveLineForPlayer(key)
+  if v6.LineDrawings[key] then
+    v6.LineDrawings[key]:Remove()
+    v6.LineDrawings[key] = nil
+  end
+end
+
+function v6.ClearAllLines()
+  for _, lineDrawing in pairs(v6.LineDrawings) do
+    if lineDrawing then
+      lineDrawing:Remove()
+    end
+  end
+
+  v6.LineDrawings = {}
+end
+
+function v6.UpdateCamera()
+  v6.Camera = workspace.CurrentCamera
+end
+
+function v6.StopAllLines()
+  for _, value in ipairs(list2) do
+    if value then
+      pcall(function() value:Disconnect() end)
+    end
+  end
+
+  list2 = {}
+  v6.ClearAllLines()
+end
+
+function v6.InitializePlayerLines(player)
+  if not pcall(function() return Drawing.new("Line") end) then
+    warn("OnyxHub: Ваш исполнитель не поддерживает Drawing API для линий.")
+    return nil
+  end
+
+  if not v6.LineDrawings[player.Name] then
+    local line = Drawing.new("Line")
+    line.Visible = false
+    line.Color = Color3.fromRGB(255, 255, 255)
+    line.Thickness = v6.ESP_LINE_STATES.LineThickness
+    line.Transparency = v6.ESP_LINE_STATES.LineTransparency
+
+    v6.LineDrawings[player.Name] = line
+  end
+
+  local v9
+  local v10 = false
+  local v11 = 0
+
+  return (runService.RenderStepped:Connect(function()
+    if not v6.ESP_LINE_STATES.ESPLine then
+      if v6.LineDrawings[player.Name] then
+        v6.LineDrawings[player.Name].Visible = false
+      end
+
+      return
+    end
+
+    v6.UpdateCamera()
+
+    if player and player.Character and player.Character:FindFirstChild("Humanoid")
+      and player.Character:FindFirstChild("HumanoidRootPart")
+      and player.Name ~= localPlayer.Name and player.Character.Humanoid.Health > 0 then
+      local v12 = tick()
+
+      if v12 - v11 >= 0.1 then
+        local v13 = v6.GetRolesData()
+        local v14
+        v9, v14 = v6.getPlayerRole(player, v13)
+        v10 = v14
+        v11 = v12
+      end
+
+      if not v6.ShouldShowLineForRole(v9) or not v10 then
+        if v6.LineDrawings[player.Name] then
+          v6.LineDrawings[player.Name].Visible = false
+        end
+
+        return
+      end
+
+      local v13, v14 = v6.Camera:WorldToViewportPoint(player.Character.HumanoidRootPart.Position)
+
+      if v14 then
+        local v15 = v6.Camera.ViewportSize.X / 2
+        local v16 = v6.Camera.ViewportSize.Y / 2
+        local v17 = v6.LineDrawings[player.Name]
+
+        if v17 then
+          v17.From = Vector2.new(v15, v16)
+          v17.To = Vector2.new(v13.X, v13.Y)
+          v17.Color = v6.GetPlayerColorByRole(v9, v10)
+          v17.Thickness = v6.ESP_LINE_STATES.LineThickness
+          v17.Transparency = v6.ESP_LINE_STATES.LineTransparency
+          v17.Visible = true
+        end
+      elseif v6.LineDrawings[player.Name] then
+        v6.LineDrawings[player.Name].Visible = false
+      end
+    elseif v6.LineDrawings[player.Name] then
+      v6.LineDrawings[player.Name].Visible = false
+    end
+  end))
+end
+
+function v6.StartAllLines()
+  v6.StopAllLines()
+
+  for _, player in ipairs(players:GetPlayers()) do
+    if player ~= localPlayer then
+      local v9 = v6.InitializePlayerLines(player)
+      table.insert(list2, v9)
+    end
+  end
+end
+
+function v6.updatePlayerBillboard(player, p1, p2)
+  if player == localPlayer then
+    return
+  end
+
+  local character = player.Character
+
+  if not character then
+    return
+  end
+
+  local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
+
+  if not humanoidRootPart then
+    return
+  end
+
+  local magnitude = (v6.Camera.CFrame.Position - humanoidRootPart.Position).Magnitude
+  local playerBillboard = humanoidRootPart:FindFirstChild("PlayerBillboard")
+  local murderer
+
+  if p1 == "Murderer" and p2 then
+    murderer = v6.ROLE_COLORS.Murderer
+  elseif p1 == "Sheriff" and p2 then
+    murderer = v6.ROLE_COLORS.Sheriff
+  elseif p1 == "Hero" and p2 then
+    murderer = v6.ROLE_COLORS.Hero
+  elseif p1 == "Innocent" and p2 then
+    murderer = v6.ROLE_COLORS.Innocent
+  else
+    murderer = Color3.fromRGB(255, 255, 255)
+  end
+
+  if playerBillboard then
+    local playerName = playerBillboard:FindFirstChild("PlayerName")
+
+    if playerName then
+      playerName.TextColor3 = murderer
+      playerName.Text = player.Name
+    end
+  else
+    local playerBillboard2 = Instance.new("BillboardGui")
+    playerBillboard2.Name = "PlayerBillboard"
+    playerBillboard2.Adornee = humanoidRootPart
+    playerBillboard2.AlwaysOnTop = true
+    playerBillboard2.Size = UDim2.new(0, 100, 0, 30)
+    playerBillboard2.StudsOffset = Vector3.new(0, 2.5, 0)
+    playerBillboard2.ResetOnSpawn = false
+
+    local playerName = Instance.new("TextLabel")
+    playerName.Name = "PlayerName"
+    playerName.Size = UDim2.new(1, 0, 1, 0)
+    playerName.BackgroundTransparency = 1
+    playerName.Text = player.Name
+    playerName.TextColor3 = murderer
+    playerName.Font = Enum.Font.GothamBold
+    playerName.TextSize = 14
+    playerName.TextStrokeTransparency = 0.5
+    playerName.TextStrokeColor3 = Color3.new(0, 0, 0)
+    playerName.Parent = playerBillboard2
+
+    playerBillboard2.Parent = humanoidRootPart
+    v6.billboards[player] = playerBillboard2
+  end
+end
+
+function v6.removePlayerBillboard(player)
+  if player == localPlayer then
+    return
+  end
+
+  if v6.billboards[player] then
+    v6.billboards[player]:Destroy()
+    v6.billboards[player] = nil
+  end
+
+  local character = player.Character
+
+  if character then
+    local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
+
+    if humanoidRootPart then
+      local playerBillboard = humanoidRootPart:FindFirstChild("PlayerBillboard")
+
+      if playerBillboard then
+        playerBillboard:Destroy()
+      end
+    end
+  end
+end
+
+function v6.clearAllESP()
+  for _, billboard in pairs(v6.billboards) do
+    if billboard and billboard.Parent then
+      billboard:Destroy()
+    end
+  end
+
+  v6.billboards = {}
+end
+
+function v6.updatePlayerHighlight(player, p1, p2)
+  if player == localPlayer then
+    return
+  end
+
+  local character = player.Character
+
+  if not character then
+    return
+  end
+
+  local playerHighlight = character:FindFirstChild("PlayerHighlight")
+
+  if not playerHighlight or not playerHighlight:IsA("Highlight") then
+    if playerHighlight then
+      playerHighlight:Destroy()
+    end
+
+    playerHighlight = Instance.new("Highlight")
+    playerHighlight.Name = "PlayerHighlight"
+    playerHighlight.Adornee = character
+    playerHighlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    playerHighlight.FillTransparency = 0.7
+    playerHighlight.OutlineTransparency = 0.4
+    playerHighlight.OutlineColor = Color3.new(1, 1, 1)
+    playerHighlight.Parent = character
+  end
+
+  local color
+
+  if p1 == "Murderer" and p2 then
+    color = Color3.fromRGB(255, 0, 0)
+  elseif p1 == "Sheriff" and p2 then
+    color = Color3.fromRGB(0, 0, 255)
+  elseif p1 == "Hero" and p2 then
+    color = Color3.fromRGB(255, 255, 0)
+  elseif p1 == "Innocent" and p2 then
+    color = Color3.fromRGB(0, 255, 0)
+  else
+    color = Color3.fromRGB(255, 255, 255)
+  end
+
+  playerHighlight.FillColor = color
+end
+
+function v6.removePlayerHighlight(player)
+  if player == localPlayer then
+    return
+  end
+
+  local character = player.Character
+
+  if character then
+    local playerHighlight = character:FindFirstChild("PlayerHighlight")
+
+    if playerHighlight and playerHighlight:IsA("Highlight") then
+      playerHighlight:Destroy()
+    end
+  end
+end
+
+function v6.clearAllHighlights()
+  for _, player in ipairs(players:GetPlayers()) do
+    if player ~= localPlayer then
+      v6.removePlayerHighlight(player)
+    end
+  end
+end
+
+local f1
+
+function f1(p1, text, p2, p3, key, p4)
+  local v9 = v5.createWithStaticStroke("Frame", p1, {
+    Name = text .. "Toggle",
+    Size = UDim2.new(1, -20, 0, 45),
+    Position = UDim2.new(0, 10, 0, p2),
+    BackgroundColor3 = Color3.fromRGB(35, 25, 45),
+    BackgroundTransparency = 0.5,
+    ZIndex = 5,
+  })
+
+  v5.createInstance("UICorner", v9, { CornerRadius = UDim.new(0, 8) })
+
+  v5.createInstance("TextLabel", v9, {
+    Text = text,
+    Size = UDim2.new(1, -60, 1, 0),
+    Position = UDim2.new(0, 15, 0, 0),
+    BackgroundTransparency = 1,
+    TextColor3 = Color3.fromRGB(230, 230, 230),
+    TextSize = 14,
+    Font = Enum.Font.Gotham,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 6,
+  })
+
+  local v10 = v5.createInstance("Frame", v9, {
+    Size = UDim2.new(0, 40, 0, 20),
+    Position = UDim2.new(1, -55, 0.5, -10),
+    BackgroundColor3 = p3[key] and settings.MAIN_COLOR or Color3.fromRGB(60, 50, 70),
+    ZIndex = 6,
+  })
+
+  v5.createInstance("UICorner", v10, { CornerRadius = UDim.new(1, 0) })
+
+  local v11 = v5.createInstance("Frame", v10, {
+    Size = UDim2.new(0, 16, 0, 16),
+    Position = p3[key] and UDim2.new(1, -18, 0.5, -8) or UDim2.new(0, 2, 0.5, -8),
+    BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+    ZIndex = 7,
+  })
+
+  v5.createInstance("UICorner", v11, { CornerRadius = UDim.new(1, 0) })
+
+  local button = v5.createInstance("TextButton", v9, {
+    Size = UDim2.new(1, 0, 1, 0),
+    BackgroundTransparency = 1,
+    Text = "",
+    ZIndex = 8,
+  })
+
+  button.MouseButton1Click:Connect(function()
+    p3[key] = not p3[key]
+    local v12 = p3[key]
+
+    tweenService:Create(v10, TweenInfo.new(0.3), {
+      BackgroundColor3 = v12 and settings.MAIN_COLOR or Color3.fromRGB(60, 50, 70),
+    }):Play()
+
+    tweenService:Create(v11, TweenInfo.new(0.3, Enum.EasingStyle.Back), {
+      Position = v12 and UDim2.new(1, -18, 0.5, -8) or UDim2.new(0, 2, 0.5, -8),
+    }):Play()
+
+    tweenService:Create(v9, TweenInfo.new(0.1), { Size = UDim2.new(1, -20, 0, 43) }):Play()
+
+    task.wait(0.1)
+    tweenService:Create(v9, TweenInfo.new(0.1), { Size = UDim2.new(1, -20, 0, 45) }):Play()
+
+    if p4 then
+      task.spawn(p4, v12)
+    end
+
+    v5.playClickSound()
+  end)
+
+  button.MouseEnter:Connect(function()
+    tweenService:Create(v9, TweenInfo.new(0.2), {
+      BackgroundColor3 = Color3.fromRGB(45, 35, 55),
+      BackgroundTransparency = 0.3,
+    }):Play()
+  end)
+
+  button.MouseLeave:Connect(function()
+    tweenService:Create(v9, TweenInfo.new(0.2), {
+      BackgroundColor3 = Color3.fromRGB(35, 25, 45),
+      BackgroundTransparency = 0.5,
+    }):Play()
+  end)
+
+  return v9, button
+end
+
+function v6.updateESP()
+  if not v6.ESP_STATES.ESPName then
+    v6.clearAllESP()
+    return
+  end
+
+  local v9 = v6.GetRolesData()
+
+  for _, player in ipairs(players:GetPlayers()) do
+    if player ~= localPlayer then
+      local character = player.Character
+
+      local humanoidRootPart = character
+      humanoidRootPart = character and character:FindFirstChild("HumanoidRootPart")
+
+      if not character or not humanoidRootPart then
+        v6.removePlayerBillboard(player)
+      elseif not v6.IsPlayerVisible(player) then
+        v6.removePlayerBillboard(player)
+      else
+        local v10, v11 = v6.getPlayerRole(player, v9)
+        local v12 = v10 == "Murderer"
+        local v13 = false
+
+        if v12 and v6.ESP_STATES.MurdererName then
+          v13 = true
+        elseif v10 == "Sheriff" and v6.ESP_STATES.SheriffName then
+          v13 = true
+        elseif v10 == "Hero" and v6.ESP_STATES.HeroName then
+          v13 = true
+        elseif v10 == "Innocent" and v6.ESP_STATES.InnocentName then
+          v13 = true
+        elseif not v10 then
+          v13 = true
+        end
+
+        if v13 then
+          v6.updatePlayerBillboard(player, v10, v11)
+        else
+          v6.removePlayerBillboard(player)
+        end
+      end
+    end
+  end
+end
+
+function v6.updateHighlights()
+  if not v6.ESP_HIGHLIGHT_STATES.ESPHighlight then
+    v6.clearAllHighlights()
+    return
+  end
+
+  local v9 = v6.GetRolesData()
+
+  for _, player in ipairs(players:GetPlayers()) do
+    if player ~= localPlayer then
+      if not player.Character then
+        v6.removePlayerHighlight(player)
+      elseif not v6.IsPlayerVisible(player) then
+        v6.removePlayerHighlight(player)
+      else
+        local v10, v11 = v6.getPlayerRole(player, v9)
+        local v12 = false
+
+        if v10 == "Murderer" and v6.ESP_HIGHLIGHT_STATES.ESPHighlightMurderer then
+          v12 = true
+        elseif v10 == "Sheriff" and v6.ESP_HIGHLIGHT_STATES.ESPHighlightSheriff then
+          v12 = true
+        elseif v10 == "Hero" and v6.ESP_HIGHLIGHT_STATES.ESPHighlightHero then
+          v12 = true
+        elseif v10 == "Innocent" and v6.ESP_HIGHLIGHT_STATES.ESPHighlightInnocent then
+          v12 = true
+        end
+
+        if v12 then
+          v6.updatePlayerHighlight(player, v10, v11)
+        else
+          v6.removePlayerHighlight(player)
+        end
+      end
+    end
+  end
+end
+
+function v6.initializePlayer(player)
+  if player == localPlayer then
+    return
+  end
+
+  local function onCharacterAdded(p1)
+    task.wait(0.5)
+    v6.updateESP()
+  end
+
+  player.CharacterAdded:Connect(onCharacterAdded)
+
+  player.CharacterRemoving:Connect(function()
+    v6.removePlayerBillboard(player)
+    v6.removePlayerHighlight(player)
+  end)
+
+  if player.Character then
+    task.spawn(onCharacterAdded, player.Character)
+  end
+end
+
+local v9 = {}
+
+function v9.enable()
+  if v1.AntiFling.Enabled then
+    return
+  end
+
+  v1.AntiFling.Enabled = true
+  local character = localPlayer.Character or localPlayer.CharacterAdded:Wait()
+
+  local humanoid = character:WaitForChild("Humanoid")
+  humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+
+  local f2
+
+  function f2()
+    for _, player in ipairs(players:GetPlayers()) do
+      if player ~= localPlayer and player.Character then
+        for _, descendant in ipairs(player.Character:GetDescendants()) do
+          if descendant:IsA("BasePart") and not descendant.Anchored then
+            descendant.CanCollide = false
+          end
+        end
+      end
+    end
+  end
+
+  f2()
+
+  local v10 = task.spawn(function()
+    while v1.AntiFling.Enabled do
+      task.wait(0.3)
+
+      if not character or character.Parent == nil then
+        character = localPlayer.Character
+
+        if character then
+          humanoid = character:FindFirstChild("Humanoid")
+
+          if humanoid then
+            humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+          end
+        end
+      end
+
+      f2()
+    end
+  end)
+
+  local function onPlayerAdded(player)
+    if player ~= localPlayer then
+      player.CharacterAdded:Connect(function(character2)
+        task.wait(0.2)
+
+        if v1.AntiFling.Enabled then
+          for _, descendant in ipairs(character2:GetDescendants()) do
+            if descendant:IsA("BasePart") and not descendant.Anchored then
+              descendant.CanCollide = false
+            end
+          end
+        end
+      end)
+    end
+  end
+
+  for _, player in ipairs(players:GetPlayers()) do
+    onPlayerAdded(player)
+  end
+
+  local connection = players.PlayerAdded:Connect(onPlayerAdded)
+
+  local connection2 = localPlayer.CharacterAdded:Connect(function(character2)
+    character = character2
+    humanoid = character:FindFirstChild("Humanoid")
+
+    if humanoid and v1.AntiFling.Enabled then
+      humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+    end
+
+    task.wait(0.2)
+
+    if v1.AntiFling.Enabled then
+      f2()
+    end
+  end)
+
+  v1.AntiFling.Connections = {
+    task = v10,
+    playerAdded = connection,
+    characterAdded = connection2,
+  }
+end
+
+function v9.disable()
+  if not v1.AntiFling.Enabled then
+    return
+  end
+
+  v1.AntiFling.Enabled = false
+
+  if v1.AntiFling.Connections and v1.AntiFling.Connections.task then
+    task.cancel(v1.AntiFling.Connections.task)
+  end
+
+  if v1.AntiFling.Connections and v1.AntiFling.Connections.playerAdded then
+    v1.AntiFling.Connections.playerAdded:Disconnect()
+  end
+
+  if v1.AntiFling.Connections and v1.AntiFling.Connections.characterAdded then
+    v1.AntiFling.Connections.characterAdded:Disconnect()
+  end
+
+  for _, player in ipairs(players:GetPlayers()) do
+    if player ~= localPlayer and player.Character then
+      for _, descendant in ipairs(player.Character:GetDescendants()) do
+        if descendant:IsA("BasePart") then
+          descendant.CanCollide = true
+        end
+      end
+    end
+  end
+
+  local character = localPlayer.Character
+
+  if character then
+    local humanoid = character:FindFirstChild("Humanoid")
+
+    if humanoid then
+      humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
+    end
+  end
+
+  v1.AntiFling.Connections = nil
+end
+
+local v10 = {}
+
+function v10.getNearestCoin()
+  local v11 = v5.getHRP()
+
+  if not v11 then
+    return nil, math.huge
+  end
+
+  local v12
+  local huge = math.huge
+
+  for _, child in ipairs(workspace:GetChildren()) do
+    if child:FindFirstChild("CoinContainer") then
+      for _, child2 in ipairs(child.CoinContainer:GetChildren()) do
+        if child2:IsA("BasePart") and child2:GetAttribute("CoinID") == "Coin"
+          and child2:FindFirstChild("TouchInterest") then
+          local magnitude = (v11.Position - child2.Position).Magnitude
+
+          if magnitude < huge then
+            huge = magnitude
+            v12 = child2
+          end
+        end
+      end
+    end
+  end
+
+  return v12, huge
+end
+
+function v10.startFarmingLoop()
+  task.spawn(function()
+    local v11
+
+    while true do
+      local v12 = 0.1
+
+      if v1.AutoFarm.Enabled and v1.AutoFarm.Farming and not v1.AutoFarm.BagFull then
+        local instance, v13 = v10.getNearestCoin()
+        local v14 = v5.getHRP()
+
+        if instance and v14 then
+          if v13 > 150 then
+            v14.CFrame = instance.CFrame
+          else
+            local tween = tweenService:Create(
+              v14, TweenInfo.new(v13 / 25, Enum.EasingStyle.Linear),
+              { CFrame = instance.CFrame }
+            )
+
+            tween:Play()
+
+            local v15 = tick()
+
+            if instance:FindFirstChild("TouchInterest") then
+              local v16 = not v1.AutoFarm.Farming or not v1.AutoFarm.Enabled
+            end
+
+            repeat
+              task.wait()
+
+              if tick() - v15 > 5 then
+                break
+              end
+
+              local v16 = not instance:FindFirstChild("TouchInterest")
+
+              v11 = v16
+              v11 = v16 or not v1.AutoFarm.Farming or not v1.AutoFarm.Enabled
+            until v11
+
+            if tween then
+              tween:Cancel()
+            end
+          end
+        end
+      elseif v1.AutoFarm.Enabled then
+        v12 = 0.5
+      else
+        v12 = 1
+      end
+
+      task.wait(v12)
+    end
+  end)
+end
+
+function v10.autoReset()
+  if v1.AutoFarm.Enabled and v1.AutoFarm.BagFull and not v1.AutoFarm.Resetting then
+    v1.AutoFarm.Resetting = true
+    local v11 = v5.getHRP()
+
+    if v11 and v1.AutoFarm.StartPosition then
+      local tween = tweenService:Create(v11, TweenInfo.new(2, Enum.EasingStyle.Linear), {
+        CFrame = v1.AutoFarm.StartPosition,
+      })
+
+      tween:Play()
+      tween.Completed:Wait()
+    end
+
+    task.wait(0.5)
+
+    if localPlayer.Character and localPlayer.Character:FindFirstChild("Humanoid") then
+      localPlayer.Character.Humanoid.Health = 0
+    end
+
+    localPlayer.CharacterAdded:Wait()
+    task.wait(1.5)
+
+    v1.AutoFarm.Resetting = false
+    v1.AutoFarm.BagFull = false
+  end
+end
+
+local v11 = {}
+
+function v11.getPlayerRoleFromServer(p1)
+  local child = replicatedStorage:FindFirstChild("GetPlayerData", true)
+
+  if child and child:IsA("RemoteFunction") then
+    local invokeServer = child:InvokeServer()
+    return invokeServer and invokeServer[p1.Name] and invokeServer[p1.Name].Role
+  end
+
+  return nil
+end
+
+function v11.hasKnife()
+  local character = localPlayer.Character
+
+  if not character then
+    return false
+  end
+
+  if character:FindFirstChild("Knife") then
+    return true
+  end
+
+  local knife = localPlayer.Backpack:FindFirstChild("Knife")
+
+  if knife then
+    knife.Parent = character
+    return true
+  end
+
+  return false
+end
+
+function v11.equipKnife()
+  local backpack = localPlayer:FindFirstChild("Backpack")
+  local character = localPlayer.Character
+
+  if not character then
+    return false
+  end
+
+  local knife = backpack and backpack:FindFirstChild("Knife")
+    or character:FindFirstChild("Knife")
+
+  if knife then
+    if knife.Parent ~= character then
+      knife.Parent = character
+    end
+
+    return true
+  end
+
+  return false
+end
+
+function v11.getNearestTarget()
+  local list3 = {}
+  local v12 = v5.getHRP()
+
+  if not v12 then
+    return nil
+  end
+
+  for _, player in ipairs(players:GetPlayers()) do
+    if player ~= localPlayer and player.Character then
+      local v13 = v11.getPlayerRoleFromServer(player)
+      local humanoid = player.Character:FindFirstChild("Humanoid")
+      local humanoidRootPart = player.Character:FindFirstChild("HumanoidRootPart")
+
+      if v13 and humanoid and humanoid.Health > 0 and humanoidRootPart
+        and table.find(settings.VALID_TARGET_ROLES, v13) then
+        table.insert(list3, {
+          Player = player,
+          Distance = (v12.Position - humanoidRootPart.Position).Magnitude,
+        })
+      end
+    end
+  end
+
+  table.sort(list3, function(p1, p2) return p1.Distance < p2.Distance end)
+  return list3[1] and list3[1].Player or nil
+end
+
+function v11.getAllValidTargets()
+  local list3 = {}
+
+  for _, player in ipairs(players:GetPlayers()) do
+    if player ~= localPlayer and player.Character then
+      local v12 = v11.getPlayerRoleFromServer(player)
+      local humanoid = player.Character:FindFirstChild("Humanoid")
+
+      if v12 and humanoid and humanoid.Health > 0
+        and table.find(settings.VALID_TARGET_ROLES, v12) then
+        table.insert(list3, player)
+      end
+    end
+  end
+
+  return list3
+end
+
+function v11.killTargetThroughEvent(player)
+  if not player or not player.Character then
+    return false
+  end
+
+  local humanoid = player.Character:FindFirstChild("Humanoid")
+
+  if not humanoid or humanoid.Health <= 0 then
+    return false
+  end
+
+  if not v11.equipKnife() then
+    return false
+  end
+
+  task.wait(0.1)
+  local v12 = v5.getHRP()
+  local humanoidRootPart = player.Character:FindFirstChild("HumanoidRootPart")
+
+  if not v12 or not humanoidRootPart then
+    return false
+  end
+
+  local remotes = replicatedStorage:FindFirstChild("Remotes")
+
+  local killEvent = remotes and remotes:FindFirstChild("Gameplay")
+    and remotes.Gameplay:FindFirstChild("KillEvent")
+
+  if not killEvent then
+    local knife = localPlayer.Character:FindFirstChild("Knife")
+
+    if knife and knife:FindFirstChild("Stab") then
+      knife.Stab:FireServer("Down")
+      task.wait(0.1)
+      knife.Stab:FireServer("Down")
+      return true
+    end
+
+    return false
+  end
+
+  humanoidRootPart.CFrame = v12.CFrame * CFrame.new(0, 0, -3)
+  pcall(function() killEvent:FireServer(player.Name, Color3.new(1, 0, 0)) end)
+  return true
+end
+
+function v11.killAllPlayers()
+  if not v1.KillAll.Enabled then
+    return
+  end
+
+  if not v11.equipKnife() then
+    return
+  end
+
+  task.wait(0.1)
+  local remotes = replicatedStorage:FindFirstChild("Remotes")
+
+  local killEvent = remotes and remotes:FindFirstChild("Gameplay")
+    and remotes.Gameplay:FindFirstChild("KillEvent")
+
+  if not killEvent then
+    return
+  end
+
+  local list3 = v11.getAllValidTargets()
+  local v12 = v5.getHRP()
+
+  if not v12 then
+    return
+  end
+
+  for _, value in ipairs(list3) do
+    if not v1.KillAll.Enabled then
+      break
+    end
+
+    if value.Character and value.Character:FindFirstChild("Humanoid")
+      and value.Character.Humanoid.Health > 0
+      and value.Character:FindFirstChild("HumanoidRootPart") then
+      value.Character.HumanoidRootPart.CFrame = v12.CFrame * CFrame.new(0, 0, -3)
+      pcall(function() killEvent:FireServer(value.Name, Color3.new(1, 0, 0)) end)
+      task.wait(v1.KillAll.AttackDelay or 0.2)
+    end
+  end
+end
+
+function v11.startKillAllLoop()
+  task.spawn(function()
+    local v12
+
+    while true do
+      if v1.KillAll.Enabled and v1.AutoFarm.BagFull then
+        if v11.hasKnife() then
+          v11.killAllPlayers()
+          v12 = 3
+        else
+          v12 = 1
+        end
+      else
+        v12 = 0.5
+      end
+
+      task.wait(v12)
+    end
+  end)
+end
+
+local v12 = {}
+
+function v12.updateWalkSpeed()
+  if localPlayer.Character and localPlayer.Character:FindFirstChild("Humanoid") then
+    localPlayer.Character.Humanoid.WalkSpeed = v1.Movement.SpeedWalk.Enabled
+        and v1.Movement.SpeedWalk.Value
+      or settings.DEFAULT_WALK_SPEED
+  end
+end
+
+function v12.updateJumpPower()
+  if localPlayer.Character and localPlayer.Character:FindFirstChild("Humanoid") then
+    localPlayer.Character.Humanoid.JumpPower = v1.Movement.JumpPower.Enabled
+        and v1.Movement.JumpPower.Value
+      or settings.DEFAULT_JUMP_POWER
+  end
+end
+
+local v13 = {}
+
+function v13.findRemoteEvents()
+  for _, descendant in ipairs(replicatedStorage:GetDescendants()) do
+    if descendant:IsA("RemoteEvent") then
+      if descendant.Name == "CoinCollected" then
+        v2.CoinCollected = descendant
+      elseif descendant.Name == "RoundStart" then
+        v2.RoundStart = descendant
+      elseif descendant.Name == "RoundEnd" then
+        v2.RoundEnd = descendant
+      end
+    end
+
+    if v2.CoinCollected and v2.RoundStart and v2.RoundEnd then
+      break
+    end
+  end
+end
+
+function v13.connectRemoteEvents()
+  if v2.CoinCollected then
+    v2.CoinCollected.OnClientEvent:Connect(function(p1, p2, p3)
+      if v1.AutoFarm.Enabled then
+        settings2.CoinsCollected = settings2.CoinsCollected + 1
+      end
+
+      if p2 == p3 and not v1.AutoFarm.Resetting then
+        v1.AutoFarm.BagFull = true
+
+        if v1.AutoFarm.Enabled then
+          task.spawn(v10.autoReset)
+        end
+      end
+    end)
+  end
+
+  if v2.RoundStart then
+    v2.RoundStart.OnClientEvent:Connect(function()
+      v1.AutoFarm.Farming = true
+      v1.AutoFarm.BagFull = false
+
+      local v14 = v5.getHRP()
+
+      if v14 then
+        v1.AutoFarm.StartPosition = v14.CFrame
+      end
+    end)
+  end
+
+  if v2.RoundEnd then
+    v2.RoundEnd.OnClientEvent:Connect(function()
+      v1.AutoFarm.Farming = false
+      v1.KillAll.Enabled = false
+    end)
+  end
+end
+
+local f2
+
+function f2()
+  if v1.Performance.Overlay then
+    return
+  end
+
+  local statsOverlay = Instance.new("ScreenGui")
+  statsOverlay.Name = "StatsOverlay"
+  statsOverlay.Parent = coreGui
+  statsOverlay.ZIndexBehavior = Enum.ZIndexBehavior.Global
+  statsOverlay.DisplayOrder = 95
+  statsOverlay.ResetOnSpawn = false
+
+  local v14 = v5.createWithStaticStroke("Frame", statsOverlay, {
+    Name = "StatsFrame",
+    Size = UDim2.new(0, 100, 0, 40),
+    Position = v1.Performance.Position or UDim2.new(0.5, -50, 0.5, -20),
+    BackgroundColor3 = Color3.fromRGB(30, 20, 40),
+    BackgroundTransparency = 0.2,
+    BorderSizePixel = 0,
+    Active = true,
+    ZIndex = 5,
+  })
+
+  v5.createInstance("UICorner", v14, { CornerRadius = UDim.new(0, 4) })
+
+  v5.createInstance("UIGradient", v14, {
+    Color = ColorSequence.new({
+      ColorSequenceKeypoint.new(0, Color3.fromRGB(50, 40, 70)),
+      ColorSequenceKeypoint.new(1, Color3.fromRGB(35, 25, 50)),
+    }),
+    Rotation = 90,
+  })
+
+  local v15 = v5.createInstance("Frame", v14, {
+    Name = "StatsContainer",
+    Size = UDim2.new(1, -4, 1, -4),
+    Position = UDim2.new(0, 2, 0, 2),
+    BackgroundTransparency = 1,
+    ZIndex = 6,
+  })
+
+  local v16 = v5.createInstance("TextLabel", v15, {
+    Name = "PingLabel",
+    Size = UDim2.new(1, 0, 0.5, 0),
+    Position = UDim2.new(0, 0, 0, 0),
+    BackgroundTransparency = 1,
+    TextColor3 = Color3.fromRGB(245, 235, 255),
+    TextXAlignment = Enum.TextXAlignment.Center,
+    TextYAlignment = Enum.TextYAlignment.Center,
+    FontFace = Font.new(
+      "rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal
+    ),
+    TextSize = 10,
+    RichText = true,
+    Text = "<font color='rgb(150, 100, 255)'>●</font> Ping: ...",
+    ZIndex = 7,
+  })
+
+  local v17 = v5.createInstance("TextLabel", v15, {
+    Name = "FPSLabel",
+    Size = UDim2.new(1, 0, 0.5, 0),
+    Position = UDim2.new(0, 0, 0.5, 0),
+    BackgroundTransparency = 1,
+    TextColor3 = Color3.fromRGB(245, 235, 255),
+    TextXAlignment = Enum.TextXAlignment.Center,
+    TextYAlignment = Enum.TextYAlignment.Center,
+    FontFace = Font.new(
+      "rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium, Enum.FontStyle.Normal
+    ),
+    TextSize = 10,
+    RichText = true,
+    Text = "<font color='rgb(150, 100, 255)'>●</font> FPS: ...",
+    ZIndex = 7,
+  })
+
+  local v18 = false
+  local vector
+  local position
+  local v19
+
+  local v20 = v5.createInstance("TextButton", v14, {
+    Name = "DragButton",
+    Size = UDim2.new(1, 0, 1, 0),
+    BackgroundTransparency = 1,
+    Text = "",
+    AutoButtonColor = false,
+    ZIndex = 10,
+  })
+
+  v20.AutoButtonColor = false
+  v20.Selected = false
+
+  v20.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+      or input.UserInputType == Enum.UserInputType.Touch then
+      v18 = false
+      v19 = input.UserInputType == Enum.UserInputType.Touch and input
+      vector = Vector2.new(input.Position.X, input.Position.Y)
+      position = v14.Position
+      v14.BackgroundColor3 = Color3.fromRGB(45, 35, 60)
+      return Enum.ContextActionResult.Sink
+    end
+  end)
+
+  v20.InputChanged:Connect(function(input)
+    if not vector then
+      return
+    end
+
+    if input.UserInputType == Enum.UserInputType.Touch then
+      if not v19 or v19 ~= input then
+        return
+      end
+    end
+
+    local v21 = Vector2.new(input.Position.X, input.Position.Y) - vector
+
+    if not v18 and v21.Magnitude > 5 then
+      v18 = true
+    end
+
+    if v18 then
+      v14.Position = UDim2.new(
+        position.X.Scale, position.X.Offset + v21.X, position.Y.Scale, position.Y.Offset + v21.Y
+      )
+    end
+  end)
+
+  v20.InputEnded:Connect(function(input)
+    v14.BackgroundColor3 = Color3.fromRGB(30, 20, 40)
+
+    if v18 then
+      local position2 = v14.Position
+
+      if not v1.Performance then
+        v1.Performance = {}
+      end
+
+      v1.Performance.Position = position2
+    end
+
+    v18 = false
+    vector = nil
+    v19 = nil
+    position = nil
+  end)
+
+  local v21 = tick()
+  local v22 = 0
+
+  local connection
+
+  connection = runService.RenderStepped:Connect(function()
+    v22 = v22 + 1
+    local v23, v24
+
+    if tick() - v21 >= 1 then
+      local ok, result = pcall(function()
+        return math.floor(stats.Network.ServerStatsItem["Data Ping"]:GetValue())
+      end)
+
+      if ok then
+        if result < 50 then
+          v23 = "rgb(100, 255, 100)"
+        elseif result < 100 then
+          v23 = "rgb(255, 255, 100)"
+        elseif result < 200 then
+          v23 = "rgb(255, 150, 100)"
+        else
+          v23 = "rgb(255, 100, 100)"
+        end
+
+        v16.Text = string.format(
+          "<font color='rgb(150, 100, 255)'>●</font> Ping: <font color='%s'>%d</font>", v23,
+          result
+        )
+      else
+        v16.Text = "<font color='rgb(150, 100, 255)'>●</font> Ping: ..."
+      end
+
+      if v22 >= 60 then
+        v24 = "rgb(100, 255, 100)"
+      elseif v22 >= 30 then
+        v24 = "rgb(255, 255, 100)"
+      else
+        v24 = "rgb(255, 100, 100)"
+      end
+
+      v17.Text = string.format(
+        "<font color='rgb(150, 100, 255)'>●</font> FPS: <font color='%s'>%d</font>", v24, v22
+      )
+
+      v22 = 0
+      v21 = tick()
+    end
+  end)
+
+  v1.Performance.Overlay = {
+    gui = statsOverlay,
+    frame = v14,
+    connections = { update = connection },
+    destroy = function()
+      if connection then
+        connection:Disconnect()
+      end
+
+      if statsOverlay then
+        statsOverlay:Destroy()
+      end
+
+      v1.Performance.Overlay = nil
+    end,
+  }
+end
+
+local f3
+
+function f3(p1, p2)
+  local v14 = p2
+  v14 = v14 or {}
+
+  local v15 = v5.createWithStaticStroke("Frame", p1, {
+    Name = v14.name or "StyledButton",
+    BackgroundColor3 = v14.backgroundColor or Color3.fromRGB(35, 25, 45),
+    BackgroundTransparency = 0.2,
+    BorderSizePixel = 0,
+    Size = v14.size or UDim2.new(1, -20, 0, 50),
+    Position = v14.position or UDim2.new(0, 10, 0, 0),
+    ZIndex = 5,
+  })
+
+  v5.createInstance("UICorner", v15, { CornerRadius = UDim.new(0, 8) })
+
+  local v16 = v5.createInstance("Frame", v15, {
+    Name = "IconContainer",
+    BackgroundColor3 = Color3.fromRGB(60, 45, 80),
+    BackgroundTransparency = 0.3,
+    BorderSizePixel = 0,
+    Size = UDim2.new(0, 36, 0, 36),
+    Position = UDim2.new(0, 12, 0.5, -18),
+    ZIndex = 6,
+  })
+
+  v5.createInstance("UICorner", v16, { CornerRadius = UDim.new(1, 0) })
+
+  local icon = v5.createInstance("ImageLabel", v16, {
+    Name = "Icon",
+    BackgroundTransparency = 1,
+    Size = UDim2.new(0, 24, 0, 24),
+    Position = UDim2.new(0.5, -12, 0.5, -12),
+    Image = v14.icon or "rbxthumb://type=Asset&id=77289067728929&w=150&h=150",
+    ScaleType = Enum.ScaleType.Fit,
+    ZIndex = 7,
+  })
+
+  local v17 = v5.createInstance("TextLabel", v15, {
+    Name = "Title",
+    Text = v14.title or "Button",
+    TextColor3 = Color3.fromRGB(245, 235, 255),
+    TextSize = 15,
+    FontFace = Font.new(
+      "rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.SemiBold,
+      Enum.FontStyle.Normal
+    ),
+    BackgroundTransparency = 1,
+    Size = UDim2.new(1, -60, 1, 0),
+    Position = UDim2.new(0, 55, 0, 0),
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 7,
+  })
+
+  local button = v5.createInstance("TextButton", v15, {
+    Name = "Button",
+    BackgroundTransparency = 1,
+    Size = UDim2.new(1, 0, 1, 0),
+    Text = "",
+    AutoButtonColor = false,
+    ZIndex = 8,
+  })
+
+  button.MouseEnter:Connect(function()
+    tweenService:Create(v15, TweenInfo.new(0.15), {
+      BackgroundColor3 = Color3.fromRGB(50, 40, 70),
+      BackgroundTransparency = 0.1,
+    }):Play()
+
+    tweenService:Create(v17, TweenInfo.new(0.15), { TextColor3 = Color3.fromRGB(255, 255, 255) }):Play()
+
+    tweenService:Create(v16, TweenInfo.new(0.15), {
+      BackgroundColor3 = Color3.fromRGB(80, 65, 100),
+    }):Play()
+  end)
+
+  button.MouseLeave:Connect(function()
+    tweenService:Create(v15, TweenInfo.new(0.15), {
+      BackgroundColor3 = v14.backgroundColor or Color3.fromRGB(35, 25, 45),
+      BackgroundTransparency = 0.2,
+    }):Play()
+
+    tweenService:Create(v17, TweenInfo.new(0.15), { TextColor3 = Color3.fromRGB(245, 235, 255) }):Play()
+
+    tweenService:Create(v16, TweenInfo.new(0.15), {
+      BackgroundColor3 = Color3.fromRGB(60, 45, 80),
+    }):Play()
+  end)
+
+  button.MouseButton1Click:Connect(function()
+    v5.playClickSound()
+    tweenService:Create(v15, TweenInfo.new(0.05), { Size = UDim2.new(1, -20, 0, 48) }):Play()
+    task.wait(0.05)
+
+    tweenService:Create(v15, TweenInfo.new(0.05), {
+      Size = v14.size or UDim2.new(1, -20, 0, 50),
+    }):Play()
+
+    local backgroundColor3 = v15.BackgroundColor3
+    v15.BackgroundColor3 = v14.accentColor or settings.MAIN_COLOR
+    task.wait(0.1)
+    v15.BackgroundColor3 = backgroundColor3
+
+    if v14.onClick then
+      v14.onClick()
+    end
+  end)
+
+  return {
+    container = v15,
+    button = button,
+    title = v17,
+    icon = icon,
+  }
+end
+
+local v14 = {}
+
+function v14.createPlayerInfoContainer(p1)
+  local v15 = v5.createWithStaticStroke("Frame", p1, {
+    Name = "PlayerInfoContainer",
+    BackgroundColor3 = Color3.fromRGB(40, 30, 55),
+    BackgroundTransparency = 0.3,
+    BorderSizePixel = 0,
+    Size = UDim2.new(0, 360, 0, 100),
+    Position = UDim2.new(0, 8, 0, 8),
+    ZIndex = 5,
+  })
+
+  v5.createInstance("UICorner", v15, { CornerRadius = UDim.new(0, 8
+... (57 KB left)
